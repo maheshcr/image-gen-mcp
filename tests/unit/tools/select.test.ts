@@ -168,6 +168,76 @@ describe('selectImage', () => {
       );
     });
 
+    it('should append extension to custom filename without one', async () => {
+      const mockGeneration: Generation = {
+        id: 'gen-noext',
+        prompt: 'pirate cat',
+        model: 'fal-ai/flux/schnell',
+        provider: 'fal',
+        count: 1,
+        aspect_ratio: '1:1',
+        cost: 0.01,
+        created_at: new Date().toISOString(),
+        images: [
+          { generation_id: 'gen-noext', index_num: 0, preview_url: '/tmp/previews/gen-noext/0.png', width: 1024, height: 1024 },
+        ],
+      };
+
+      (mockDb.getGeneration as any).mockResolvedValue(mockGeneration);
+      (mockStorage.upload as any).mockResolvedValue({
+        key: '2024/01/pirate-cat.png',
+        publicUrl: 'https://images.example.com/2024/01/pirate-cat.png',
+        size: 500000,
+      });
+      (mockDb.markSelected as any).mockResolvedValue(undefined);
+
+      await selectImage(
+        { generation_id: 'gen-noext', index: 0, filename: 'pirate-cat' },
+        { storage: mockStorage, db: mockDb, config: mockConfig }
+      );
+
+      expect(mockStorage.upload).toHaveBeenCalledWith(
+        expect.objectContaining({
+          filename: 'pirate-cat.png',
+        }),
+      );
+    });
+
+    it('should not double-extend custom filename that already has extension', async () => {
+      const mockGeneration: Generation = {
+        id: 'gen-hasext',
+        prompt: 'pirate cat',
+        model: 'fal-ai/flux/schnell',
+        provider: 'fal',
+        count: 1,
+        aspect_ratio: '1:1',
+        cost: 0.01,
+        created_at: new Date().toISOString(),
+        images: [
+          { generation_id: 'gen-hasext', index_num: 0, preview_url: '/tmp/previews/gen-hasext/0.png', width: 1024, height: 1024 },
+        ],
+      };
+
+      (mockDb.getGeneration as any).mockResolvedValue(mockGeneration);
+      (mockStorage.upload as any).mockResolvedValue({
+        key: '2024/01/pirate-cat.png',
+        publicUrl: 'https://images.example.com/2024/01/pirate-cat.png',
+        size: 500000,
+      });
+      (mockDb.markSelected as any).mockResolvedValue(undefined);
+
+      await selectImage(
+        { generation_id: 'gen-hasext', index: 0, filename: 'pirate-cat.png' },
+        { storage: mockStorage, db: mockDb, config: mockConfig }
+      );
+
+      expect(mockStorage.upload).toHaveBeenCalledWith(
+        expect.objectContaining({
+          filename: 'pirate-cat.png',
+        }),
+      );
+    });
+
     it('should mark selection in database', async () => {
       const mockGeneration: Generation = {
         id: 'gen-789',
