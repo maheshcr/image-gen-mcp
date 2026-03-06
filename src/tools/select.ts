@@ -60,7 +60,15 @@ export async function selectImage(args: SelectArgs, ctx: Context) {
     .slice(0, 50)
     .replace(/-+$/, '');
   const ext = selectedImage.preview_url.includes('.png') ? 'png' : 'jpg';
-  const filename = args.filename || `${slug}-${Date.now()}.${ext}`;
+  const IMAGE_EXTENSIONS = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'bmp']);
+  const autoFilename = `${slug}-${Date.now()}.${ext}`;
+  let filename = args.filename || autoFilename;
+  if (args.filename) {
+    const existingExt = filename.split('.').pop()?.toLowerCase() || '';
+    if (!IMAGE_EXTENSIONS.has(existingExt)) {
+      filename = `${filename}.${ext}`;
+    }
+  }
 
   // Upload to permanent storage location (using path_template)
   // Sanitize prompt for HTTP headers (S3 metadata only allows ASCII)
