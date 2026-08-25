@@ -4,6 +4,7 @@ import type { ImageProvider, GenerateResult } from '../../../src/providers/base.
 import type { StorageProvider } from '../../../src/storage/base.js';
 import type { GenerationStore, Generation } from '../../../src/db/generations.js';
 import type { Config } from '../../../src/config/loader.js';
+import { writeFileSync } from 'fs';
 
 // Mock fs module
 vi.mock('fs', () => ({
@@ -407,6 +408,36 @@ describe('generateImages', () => {
       expect(result.content).toHaveLength(1);
       const data = JSON.parse(result.content[0].text);
       expect(data.images[0].preview_url).toContain('.png');
+    });
+  });
+
+  describe('remote URL handling', () => {
+    it('should download and save images returned as https URLs', async () => {
+      const mockGenerateResult: GenerateResult = {
+        images: [
+          { index: 0, url: 'https://v3b.fal.media/files/b/abc/image.jpg', width: 1024, height: 768, seed: 42 },
+        ],
+        model_used: 'fal-ai/flux/schnell',
+        cost: 0.003,
+        provider: 'fal',
+      };
+
+      (mockProvider.generate as any).mockResolvedValue(mockGenerateResult);
+      (mockProvider.downloadImage as any).mockResolvedValue(Buffer.from('fake-jpeg-bytes'));
+      (mockDb.createGeneration as any).mockResolvedValue({ id: 'gen-remote', prompt: 'test', model: 'fal-ai/flux/schnell', provider: 'fal', count: 1, aspect_ratio: '1:1', cost: 0.003, created_at: new Date().toISOString() });
+      (mockDb.getCosts as any).mockResolvedValue({ total: 0, by_provider: {}, by_model: {}, generation_count: 0 });
+
+      const result = await generateImages(
+        { prompt: 'a red apple', count: 1 },
+        { provider: mockProvider, storage: mockStorage, db: mockDb, config: mockConfig }
+      );
+
+      expect(mockProvider.downloadImage).toHaveBeenCalledWith('https://v3b.fal.media/files/b/abc/image.jpg');
+      expect(writeFileSync).toHaveBeenCalledTimes(1);
+
+      const data = JSON.parse(result.content[0].text);
+      expect(data.images).toHaveLength(1);
+      expect(data.images[0].preview_url).toContain('.jpg');
     });
   });
 });
