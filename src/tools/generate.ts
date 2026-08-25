@@ -72,20 +72,17 @@ export async function generateImages(args: GenerateArgs, ctx: Context) {
   }> = [];
 
   for (const img of result.images) {
-    // Extract buffer from data URL
+    // Providers return either an inline data URL (Gemini) or a hosted URL (fal)
     const data = dataUrlToBuffer(img.url);
-    if (!data) {
-      // If not a data URL, it's already a URL - skip (shouldn't happen with our providers)
-      console.error(`Unexpected non-data URL for image ${img.index}`);
-      continue;
-    }
+    const buffer = data ? data.buffer : await ctx.provider.downloadImage(img.url);
+    const ext = data
+      ? (data.mimeType === 'image/jpeg' ? 'jpg' : 'png')
+      : (/\.jpe?g($|\?)/i.test(img.url) ? 'jpg' : 'png');
 
-    // Determine file extension and save locally
-    const ext = data.mimeType === 'image/jpeg' ? 'jpg' : 'png';
     const localPath = join(generationDir, `${img.index}.${ext}`);
 
     // Write to local filesystem
-    writeFileSync(localPath, data.buffer);
+    writeFileSync(localPath, buffer);
 
     savedImages.push({
       index: img.index,
